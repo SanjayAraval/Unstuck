@@ -1,0 +1,11 @@
+{
+  "name": "unstuck",
+  "version": "0.1.0",
+  "description": "Unstuck - Jira Rovo agent on Atlassian Forge to trace blockers and draft polite nudges.",
+  "private": true,
+  "type": "module",
+  "main": "src/index.js",
+  "dependencies": {
+    "@forge/api": "^6.4.1"
+  }
+}
