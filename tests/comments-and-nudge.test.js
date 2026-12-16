@@ -3,9 +3,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { adfToPlainText, comments, commentsWithMeta } from '../src/services/comments.js';
+import {
+  adfToPlainText,
+  comments,
+  commentsWithMeta,
+  findUnlinkedBlockerCandidates,
+} from '../src/services/comments.js';
 import { checkRecentNudge, draftNudge, postNudge } from '../src/services/nudge.js';
 import { requestWithRetry } from '../src/data/jira.js';
+import { runSeed, validateSeedConfig } from '../scripts/seed-test-tickets.mjs';
 
 test('comments pagination fetches multiple pages and flags truncation when capped', async () => {
   const allComments = [
@@ -127,4 +133,27 @@ test('requestWithRetry retries bounded HTTP 429 rate-limit responses', async () 
 
   assert.equal(calls, 2);
   assert.equal(response.status, 200);
+});
+
+test('findUnlinkedBlockerCandidates detects hidden blocker quotes and excludes linked keys', () => {
+  const candidates = findUnlinkedBlockerCandidates(
+    [
+      { author: 'Maya', created: '2026-12-15', text: 'Waiting on SEC-12 review before merging.' },
+      { author: 'Sam', created: '2026-12-15', text: 'Already linked to PROJ-2.' },
+      { author: 'Liam', created: '2026-12-15', text: 'Looks good to me!' },
+    ],
+    ['PROJ-2']
+  );
+
+  assert.equal(candidates.length, 1);
+  assert.equal(candidates[0].quote, 'Waiting on SEC-12 review before merging.');
+  assert.deepEqual(candidates[0].referencedKeys, ['SEC-12']);
+  assert.equal(candidates[0].untrustedData, true);
+});
+
+test('seed script validates env vars and supports dry-run without secrets', async () => {
+  assert.throws(() => validateSeedConfig({}), /Missing required environment variables/i);
+  const dry = await runSeed({ dryRun: true });
+  assert.equal(dry.dryRun, true);
+  assert.ok(dry.plannedIssues >= 5);
 });

@@ -16,7 +16,9 @@ export async function traceBlockers(payload) {
 
 export async function readBlockerComments(payload) {
   try {
-    const result = await commentsWithMeta(payload?.issueKey);
+    const result = await commentsWithMeta(payload?.issueKey, {
+      linkedKeys: Array.isArray(payload?.linkedKeys) ? payload.linkedKeys : [],
+    });
     return {
       ...result,
       securityNote:
@@ -42,7 +44,8 @@ export async function postNudgeComment(payload, context) {
     });
     return {
       ...result,
-      repeatNudgeWarning: result.repeatNudgeWarning || (recent.recent ? `Already nudged within 24h.` : null),
+      repeatNudgeWarning:
+        result.repeatNudgeWarning || (recent.recent ? `Already nudged within 24h.` : null),
     };
   } catch (err) {
     return {

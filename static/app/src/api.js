@@ -15,6 +15,7 @@ const MOCK_DATA = {
     chains: [
       [
         { key: 'DEMO-101', summary: 'Ship onboarding flow', status: 'Blocked', assignee: 'Maya' },
+        { key: 'DEMO-95', summary: 'Finalize API contract', status: 'In Review', assignee: 'Sam' },
         { key: 'DEMO-88', summary: 'Review OAuth scopes', status: 'In Progress', assignee: 'Alex' },
       ],
     ],
@@ -24,6 +25,27 @@ const MOCK_DATA = {
     affectedCount: 2,
     loops: [],
     warnings: ['Running in local mock mode (outside Jira).'],
+    truncated: false,
+  },
+  comments: {
+    issueKey: 'DEMO-101',
+    comments: [
+      {
+        author: 'Maya',
+        created: '2026-12-14T09:30:00.000Z',
+        text: 'Waiting on SEC-12 security sign-off before we can release.',
+      },
+    ],
+    unlinkedBlockerCandidates: [
+      {
+        author: 'Maya',
+        created: '2026-12-14T09:30:00.000Z',
+        quote: 'Waiting on SEC-12 security sign-off before we can release.',
+        referencedKeys: ['SEC-12'],
+        untrustedData: true,
+      },
+    ],
+    total: 1,
     truncated: false,
   },
   settings: {
@@ -65,11 +87,19 @@ export async function traceIssue(issueKey) {
   return invoke('traceIssue', { issueKey });
 }
 
+export async function getComments(issueKey, linkedKeys = []) {
+  if (isMockEnvironment()) {
+    return { ...MOCK_DATA.comments, issueKey: issueKey || MOCK_DATA.comments.issueKey };
+  }
+  return invoke('getComments', { issueKey, linkedKeys });
+}
+
 export async function draftNudge(issueKey, rootKey, options = {}) {
   if (isMockEnvironment()) {
     return {
       issueKey: rootKey || issueKey || 'DEMO-88',
-      text: `Hi Alex, quick check-in on ${rootKey || 'DEMO-88'} — ${issueKey || 'DEMO-101'} is waiting on this. Any update?`,
+      text: `Hi ${options.assigneeName || 'Alex'}, quick check-in on ${rootKey || 'DEMO-88'} — ${issueKey || 'DEMO-101'} is waiting on this. Any update?`,
+      recentNudge: { recent: false, lastNudgedAt: null, hoursAgo: null },
     };
   }
   return invoke('draftNudge', { issueKey, rootKey, ...options });
@@ -84,6 +114,7 @@ export async function postNudge(payload) {
       posted: true,
       issueKey: payload.issueKey,
       commentId: 'mock-comment-1',
+      repeatNudgeWarning: null,
     };
   }
   return invoke('postNudge', payload);
