@@ -1,33 +1,52 @@
 # Unstuck
 
-A Jira Cloud Rovo Agent built on Atlassian Forge (`rovo:agent` + `action`) that answers **"Who should I nudge?"** by tracing blockers, inspecting comments for unlinked blockers, and drafting a polite nudge comment for user approval.
+**Unstuck** is an Atlassian Forge app (Rovo Agent + Jira Custom UI) built for **Atlassian Codegeist 2026** (*Apps for Software Teams*, Rovo Agent bonus) that answers: **"Who should I nudge?"**
 
-## Project Structure
+## Integrations Used
+- **I1 — Jira REST API**: Issues, `"is blocked by"` links, changelogs, comments, and approved nudge posting (`read:jira-work`, `write:jira-work`).
+- **I2 — Rovo Agent**: Conversational assistant (`rovo:agent`) with actions (`trace-blockers`, `read-blocker-comments`, `post-nudge-comment`).
+- **I3 — Forge Custom UI (React)**: Jira Issue Panel (`jira:issuePanel`) and Project Page (`jira:projectPage`) using `@forge/bridge` and `rovo.open()`.
+- **I4 — Forge Key-Value Store**: Settings, nudge history, and blocker snoozes (`storage:app`).
+- **I5 — GitHub & GitHub Actions**: PR verification (`ci.yml`) and environment deployments (`deploy.yml`).
+- **I6 / I7 (Stretch, post-Phase 5)**: Forge Scheduled Trigger & Teamwork Graph.
 
-- `manifest.yml` — Forge app manifest (`rovo:agent`, three `action` modules, `function` handlers, and minimum `read:jira-work` / `write:jira-work` scopes).
-- `package.json` — Node.js package definition with `@forge/api`.
-- `src/index.js` — Shared Forge handler exports wired to `manifest.yml`.
-- `src/trace.js` — Person A: `"is blocked by"` link traversal, cycle handling, days-stuck calculation, and held-up count.
-- `src/comments.js` — Person B: Jira comment inspection for unlinked blockers and verbatim quote extraction.
-- `src/nudge.js` — Person B: polite nudge drafting and posting an approved Jira comment.
+See [INTEGRATIONS.md](INTEGRATIONS.md) for full details and scopes.
 
-## Setup & Next Commands
+## Architecture
 
-1. Log in to Forge CLI (interactive):
-   ```sh
-   forge login
-   ```
-2. Register this repo as a Forge app (populates `app.id` in `manifest.yml`):
-   ```sh
-   forge register Unstuck
-   ```
-3. Install dependencies and lint:
-   ```sh
-   npm install
-   forge lint
-   ```
-4. Deploy and install on a Jira development site when ready:
-   ```sh
-   forge deploy -e development
-   forge install -e development
-   ```
+```text
+static/app/ (React) -> src/resolvers/ --\
+                                         -> src/services/ -> src/data/ (jira.js, store.js)
+Rovo Agent          -> src/actions/   --/
+```
+
+- `manifest.yml` — Forge manifest (`rovo:agent`, `action`, `jira:issuePanel`, `jira:projectPage`, `function`, `resources`, minimum scopes).
+- `src/actions/` — Rovo agent action entry points.
+- `src/resolvers/` — Custom UI `@forge/resolver` entry points.
+- `src/services/` — Business logic (`trace.js`, `comments.js`, `nudge.js`, `settings.js`).
+- `src/data/` — Exclusive Jira REST (`jira.js`) and Forge KVS (`store.js`) callers.
+- `static/app/` — Redesignable React + Vite Custom UI (`api.js`, `theme.css`, `components/`, `pages/`). See [docs/UI_GUIDE.md](docs/UI_GUIDE.md).
+- `tests/` — Unit tests using Node's `node:test` runner and mock data.
+
+## Local Development & Verification
+
+```powershell
+npm install
+npm --prefix static/app install
+npm test
+npm run build:ui
+forge lint
+```
+
+Run the UI locally without Jira (mock mode):
+
+```powershell
+npm --prefix static/app run dev
+```
+
+## Documentation
+- [docs/SPEC.md](docs/SPEC.md) — Source-of-truth requirements and design.
+- [INTEGRATIONS.md](INTEGRATIONS.md) — Active and planned Forge/GitHub integrations.
+- [docs/UI_GUIDE.md](docs/UI_GUIDE.md) — Guide for redesigning the UI cleanly.
+- [docs/OPERATIONS.md](docs/OPERATIONS.md) — CI/CD secrets, deployment, and rollback runbook.
+- [docs/PROGRESS.md](docs/PROGRESS.md) — Phase-by-phase build and verification log.

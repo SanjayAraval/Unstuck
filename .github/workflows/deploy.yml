@@ -1,0 +1,53 @@
+name: Deploy Forge App
+
+on:
+  push:
+    branches:
+      - dev
+      - main
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: |
+            package-lock.json
+            static/app/package-lock.json
+
+      - name: Install backend dependencies
+        run: npm ci
+
+      - name: Install UI dependencies
+        run: npm --prefix static/app ci
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Build Custom UI
+        run: npm run build:ui
+
+      - name: Deploy to Forge
+        env:
+          FORGE_EMAIL: ${{ secrets.FORGE_EMAIL }}
+          FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
+        run: |
+          if [ -z "$FORGE_EMAIL" ] || [ -z "$FORGE_API_TOKEN" ]; then
+            echo "Missing FORGE_EMAIL or FORGE_API_TOKEN secret."
+            exit 1
+          fi
+          npm install -g @forge/cli
+          forge settings set usage-analytics false
+          TARGET_ENV="development"
+          if [ "${{ github.ref_name }}" = "main" ]; then
+            TARGET_ENV="production"
+          fi
+          forge lint --non-interactive -e "$TARGET_ENV"
+          forge deploy --non-interactive -e "$TARGET_ENV"

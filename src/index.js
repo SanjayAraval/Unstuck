@@ -1,5 +1,4 @@
-import { traceBlockers } from './trace.js';
-import { readBlockerComments } from './comments.js';
-import { postNudgeComment } from './nudge.js';
+// Integrations: I2 (Rovo Agent actions), I3 (Forge Custom UI Resolver)
 
-export { traceBlockers, readBlockerComments, postNudgeComment };
+export { handler } from './resolvers/index.js';
+export { traceBlockers, readBlockerComments, postNudgeComment } from './actions/index.js';
