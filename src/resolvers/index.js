@@ -2,8 +2,8 @@
 
 import Resolver from '@forge/resolver';
 import { trace } from '../services/trace.js';
-import { comments } from '../services/comments.js';
-import { draftNudge, postNudge } from '../services/nudge.js';
+import { commentsWithMeta } from '../services/comments.js';
+import { checkRecentNudge, draftNudge, getNudgeHistory, postNudge } from '../services/nudge.js';
 import { getSettings, saveSettings } from '../services/settings.js';
 
 const resolver = new Resolver();
@@ -13,11 +13,17 @@ resolver.define('traceIssue', async ({ payload }) => {
 });
 
 resolver.define('getComments', async ({ payload }) => {
-  return comments(payload?.issueKey);
+  return commentsWithMeta(payload?.issueKey);
 });
 
 resolver.define('draftNudge', async ({ payload }) => {
-  return draftNudge(payload?.issueKey, payload?.rootKey, payload);
+  const projectKey = payload?.projectKey || (payload?.issueKey?.split?.('-')?.[0] || 'global');
+  const recent = await checkRecentNudge(payload?.rootKey || payload?.issueKey, projectKey);
+  const draft = await draftNudge(payload?.issueKey, payload?.rootKey, payload);
+  return {
+    ...draft,
+    recentNudge: recent,
+  };
 });
 
 resolver.define('postNudge', async ({ payload, context }) => {
@@ -26,6 +32,10 @@ resolver.define('postNudge', async ({ payload, context }) => {
     projectKey: payload?.projectKey,
     actorAccountId: context?.accountId || 'unknown',
   });
+});
+
+resolver.define('getHistory', async ({ payload }) => {
+  return getNudgeHistory(payload?.projectKey || 'global');
 });
 
 resolver.define('getSettings', async ({ payload }) => {
