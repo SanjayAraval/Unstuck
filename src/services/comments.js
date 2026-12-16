@@ -4,6 +4,9 @@ import { fetchIssueComments, normalizeIssueKey } from '../data/jira.js';
 
 const DEFAULT_MAX_COMMENTS = 100;
 const DEFAULT_PAGE_SIZE = 50;
+const MAX_QUOTE_LENGTH = 280;
+const BLOCKER_CUE_RE = /\b(blocked\s+by|waiting\s+(?:on|for)|depends\s+on|stuck\s+on|held\s+up\s+by|pending\s+(?:review|approval)|need(?:s)?\s+(?:review|approval)\s+from)\b/i;
+const ISSUE_KEY_GLOBAL_RE = /\b([A-Z][A-Z0-9_]+-\d+)\b/g;
 
 /**
  * Recursively convert Jira ADF (Atlassian Document Format) or string body into plain text.
@@ -56,10 +59,57 @@ export function adfToPlainText(body) {
 }
 
 /**
- * Fetch paginated comments for a Jira issue and return both items and truncation metadata.
+ * Scan normalized comments for unlinked blocker clues and return exact verbatim quotes.
+ * @param {Array<{author: string, created: string, text: string}>} commentList
+ * @param {string[]} [alreadyLinkedKeys=[]]
+ * @returns {Array<{ author: string, created: string, quote: string, referencedKeys: string[], untrustedData: true }>}
+ */
+export function findUnlinkedBlockerCandidates(commentList = [], alreadyLinkedKeys = []) {
+  const linkedSet = new Set(
+    alreadyLinkedKeys.map((k) => normalizeIssueKey(k)).filter(Boolean)
+  );
+  const candidates = [];
+
+  for (const item of Array.isArray(commentList) ? commentList : []) {
+    const rawText = typeof item?.text === 'string' ? item.text.trim() : '';
+    if (!rawText) {
+      continue;
+    }
+
+    const keysFound = Array.from(
+      new Set(
+        Array.from(rawText.matchAll(ISSUE_KEY_GLOBAL_RE), (m) => m[1]).filter(
+          (k) => !linkedSet.has(k)
+        )
+      )
+    );
+    const hasCue = BLOCKER_CUE_RE.test(rawText);
+
+    if (!hasCue && keysFound.length === 0) {
+      continue;
+    }
+
+    const quote = rawText.length > MAX_QUOTE_LENGTH
+      ? `${rawText.slice(0, MAX_QUOTE_LENGTH - 3)}...`
+      : rawText;
+
+    candidates.push({
+      author: item.author || 'Unknown author',
+      created: item.created || '',
+      quote,
+      referencedKeys: keysFound,
+      untrustedData: true,
+    });
+  }
+
+  return candidates;
+}
+
+/**
+ * Fetch paginated comments for a Jira issue and return items, unlinked blocker candidates, and truncation metadata.
  * @param {string} rawIssueKey
  * @param {object} [deps]
- * @returns {Promise<{ issueKey: string, comments: Array<{author: string, created: string, text: string}>, total: number, truncated: boolean }>}
+ * @returns {Promise<{ issueKey: string, comments: Array<{author: string, created: string, text: string}>, unlinkedBlockerCandidates: Array<object>, total: number, truncated: boolean }>}
  */
 export async function commentsWithMeta(rawIssueKey, deps = {}) {
   const issueKey = normalizeIssueKey(rawIssueKey);
@@ -105,9 +155,13 @@ export async function commentsWithMeta(rawIssueKey, deps = {}) {
     }
   }
 
+  const linkedKeys = Array.isArray(deps.linkedKeys) ? deps.linkedKeys : [issueKey];
+  const unlinkedBlockerCandidates = findUnlinkedBlockerCandidates(items, linkedKeys);
+
   return {
     issueKey,
     comments: items,
+    unlinkedBlockerCandidates,
     total,
     truncated,
   };

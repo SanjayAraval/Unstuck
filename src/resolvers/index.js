@@ -13,7 +13,9 @@ resolver.define('traceIssue', async ({ payload }) => {
 });
 
 resolver.define('getComments', async ({ payload }) => {
-  return commentsWithMeta(payload?.issueKey);
+  return commentsWithMeta(payload?.issueKey, {
+    linkedKeys: Array.isArray(payload?.linkedKeys) ? payload.linkedKeys : [],
+  });
 });
 
 resolver.define('draftNudge', async ({ payload }) => {
