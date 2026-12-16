@@ -6,6 +6,8 @@
 //   $env:JIRA_PROJECT_KEY="PROJ"
 //   node scripts/seed-test-tickets.mjs [--dry-run]
 
+import { pathToFileURL } from 'node:url';
+
 export function validateSeedConfig(env = process.env) {
   const site = (env.JIRA_SITE || '').trim().replace(/^https?:\/\//, '').replace(/\/+$/, '');
   const email = (env.JIRA_EMAIL || '').trim();
@@ -69,8 +71,15 @@ export async function runSeed({ dryRun = false, env = process.env } = {}) {
 
   const config = validateSeedConfig(env);
   const myself = await jiraRequest(config, '/rest/api/3/myself');
-  const issueTypes = await jiraRequest(config, `/rest/api/3/issuetype/project?projectId=${encodeURIComponent(config.projectKey)}`).catch(() => null);
-  const taskTypeName = Array.isArray(issueTypes) && issueTypes[0]?.name ? issueTypes[0].name : 'Task';
+  const projectInfo = await jiraRequest(
+    config,
+    `/rest/api/3/project/${encodeURIComponent(config.projectKey)}`
+  ).catch(() => null);
+  const issueTypes = Array.isArray(projectInfo?.issueTypes) ? projectInfo.issueTypes : [];
+  const preferredType =
+    issueTypes.find((t) => !t.subtask && t.name === 'Task') ||
+    issueTypes.find((t) => !t.subtask);
+  const taskTypeName = preferredType?.name || 'Task';
 
   const created = {};
   for (const item of plan) {
@@ -122,7 +131,7 @@ export async function runSeed({ dryRun = false, env = process.env } = {}) {
   return { dryRun: false, created };
 }
 
-if (import.meta.url === `file://${process.argv[1]?.replace(/\\/g, '/')}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const dryRun = process.argv.includes('--dry-run');
   runSeed({ dryRun })
     .then((res) => console.log(JSON.stringify(res, null, 2)))
