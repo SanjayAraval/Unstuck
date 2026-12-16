@@ -16,7 +16,18 @@ test('normalizeIssueKey validates and uppercases Jira keys', () => {
 });
 
 test('trace returns expected contract shape and rejects invalid keys', async () => {
-  const result = await trace('proj-101');
+  const result = await trace('proj-101', {
+    fetchIssue: async (key) => ({
+      key,
+      fields: {
+        summary: 'Sample issue',
+        status: { name: 'To Do', statusCategory: { key: 'new' } },
+        assignee: null,
+        issuelinks: [],
+      },
+    }),
+    settings: DEFAULT_SETTINGS,
+  });
   assert.equal(result.issueKey, 'PROJ-101');
   assert.ok(Array.isArray(result.chains));
   assert.ok(Array.isArray(result.roots));
@@ -29,13 +40,19 @@ test('trace returns expected contract shape and rejects invalid keys', async () 
 });
 
 test('comments validates issue key and returns an array', async () => {
-  const list = await comments('PROJ-101');
+  const list = await comments('PROJ-101', {
+    fetchIssueComments: async () => ({ comments: [], total: 0 }),
+  });
   assert.deepEqual(list, []);
   await assert.rejects(() => comments('123'), /valid Jira issue key/i);
 });
 
 test('draftNudge returns target rootKey and polite text', async () => {
-  const draft = await draftNudge('PROJ-101', 'PROJ-88', { assigneeName: 'Alex', daysStuck: 4 });
+  const draft = await draftNudge('PROJ-101', 'PROJ-88', {
+    assigneeName: 'Alex',
+    daysStuck: 4,
+    tone: 'friendly',
+  });
   assert.equal(draft.issueKey, 'PROJ-88');
   assert.match(draft.text, /Alex/);
   assert.match(draft.text, /PROJ-88/);
